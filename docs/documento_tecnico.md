@@ -1,7 +1,7 @@
 ---
 title: "ServiLibros — Documento técnico del parcial final"
 subtitle: "Despliegue en la nube con bases de datos funcionales · Fundamentos de Arquitectura (1419) · Tercer corte (50 %)"
-author: "Grupo G__ · [Integrante 1] · [Integrante 2]"
+author: "Grupo G07 · Nicolás Ponce de León (trabajo individual) · npo831734@gmail.com"
 date: "7 de diciembre de 2026"
 lang: es
 ---

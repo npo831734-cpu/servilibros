@@ -2,9 +2,9 @@
 
 | Campo | Diligencie |
 |---|---|
-| Número de grupo | G__ |
-| Integrante 1 (nombres, documento, correo) | |
-| Integrante 2 (si aplica) | |
+| Número de grupo | G07 |
+| Integrante 1 (nombres, documento, correo) | Nicolás Ponce de León · C.C. 1015452999 · npo831734@gmail.com |
+| Integrante 2 (si aplica) | No aplica (trabajo individual) |
 | Nombre del proyecto y dominio | **ServiLibros** — préstamo de libros de una biblioteca |
 | URL pública del BFF (punto de entrada) | https://servilibros-bff.onrender.com |
 | URL de cada servicio core | Catálogo: https://servilibros-catalogo.onrender.com · Préstamos: https://servilibros-prestamos.onrender.com |
