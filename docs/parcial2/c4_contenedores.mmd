@@ -1,0 +1,43 @@
+%% ServiLibros — C4 nivel 2 (contenedores). Fuente versionada del diagrama (A3).
+flowchart TB
+    lector["👤 Lector<br/><i>Persona</i><br/>Consulta el catálogo y pide libros prestados"]
+    biblio["👤 Bibliotecario<br/><i>Persona</i><br/>Da de alta libros en el catálogo"]
+
+    subgraph sistema["ServiLibros — red interna de Docker Compose"]
+        direction TB
+        edge["<b>edge</b><br/><i>Traefik v3</i><br/>Única puerta de entrada :80<br/>Enrutamiento, balanceo, rate limit 20 rps"]
+        bff["<b>bff-lector</b> · COMPUESTO<br/><i>Python 3.13 · FastAPI</i><br/>Vistas para la app del lector<br/>gather · breaker(retry) · degradación"]
+        cat["<b>catalogo</b> ×2 réplicas · CORE<br/><i>Python 3.13 · FastAPI</i><br/>Libros y ejemplares"]
+        pre["<b>prestamos</b> · CORE<br/><i>Python 3.13 · FastAPI</i><br/>Préstamos por lector · anti-BOLA"]
+        idp["<b>identidad-dev</b> · SOPORTE<br/><i>FastAPI · PyJWT</i><br/>Emite JWT RS256 y publica JWKS<br/>(solo desarrollo)"]
+        dbc[("catalogo.db<br/><i>SQLite · volumen propio</i>")]
+        dbp[("prestamos.db<br/><i>SQLite · volumen propio</i>")]
+        jaeger["<b>jaeger</b><br/><i>OpenTelemetry / OTLP</i><br/>Trazas distribuidas"]
+    end
+
+    lector -- "HTTPS/JSON<br/>/v1/lector/*  /v1/catalogo/*" --> edge
+    biblio -- "POST /v1/catalogo/libros" --> edge
+    edge -- "/v1/lector · /v0/lector" --> bff
+    edge -- "/v1/catalogo (balanceo)" --> cat
+    edge -- "/auth" --> idp
+    bff -- "GET (crítica en inicio)<br/>timeout 100/400 ms" --> cat
+    bff -- "GET / POST (opcional en inicio)<br/>timeout 100/400 ms · POST 1000 ms" --> pre
+    pre -- "GET libro (sin retry)<br/>timeout 100/400 ms" --> cat
+    cat --> dbc
+    pre --> dbp
+    bff -. "JWKS (caché 300 s)" .-> idp
+    cat -. "JWKS" .-> idp
+    pre -. "JWKS" .-> idp
+    edge -. "OTLP spans" .-> jaeger
+    bff -. "OTLP" .-> jaeger
+    cat -. "OTLP" .-> jaeger
+    pre -. "OTLP" .-> jaeger
+
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+    classDef comp fill:#dcfce7,stroke:#15803d,color:#052e16
+    classDef soporte fill:#f3f4f6,stroke:#6b7280,color:#111827
+    classDef borde fill:#fef3c7,stroke:#b45309,color:#451a03
+    class cat,pre core
+    class bff comp
+    class idp,jaeger,dbc,dbp soporte
+    class edge borde

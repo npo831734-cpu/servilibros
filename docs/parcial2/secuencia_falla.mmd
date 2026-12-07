@@ -1,0 +1,37 @@
+%% ServiLibros — Secuencia del flujo de falla (A3): cae «préstamos», fuente OPCIONAL de /v1/lector/inicio
+sequenceDiagram
+    autonumber
+    actor L as Lector (app)
+    participant E as edge (Traefik)
+    participant B as bff-lector
+    participant C as catalogo (x2)
+    participant P as prestamos (CAÍDO)
+    participant J as Jaeger
+
+    L->>E: GET /v1/lector/inicio (Bearer JWT)
+    E->>E: rate limit OK · inicia span · traceparent
+    E->>B: GET /v1/lector/inicio (traceparent)
+    B->>B: valida JWT (alg fijo, kid, iss, aud, exp/nbf) y scope prestamos:leer
+
+    par asyncio.gather — en paralelo
+        B->>C: GET /v1/catalogo/libros [breaker CLOSED]
+        C-->>B: 200 libros (≈ 20 ms)
+    and
+        alt breaker «prestamos» CLOSED
+            B-xP: GET /v1/prestamos/mios — intento 1
+            Note over B,P: ConnectError (transitorio) → espera U(0, 100 ms)
+            B-xP: intento 2 (último)
+            Note over B: el breaker registra 1 fallo (una operación lógica)<br/>al 5.º fallo en 30 s con tasa ≥ 50 % → OPEN
+        else breaker «prestamos» OPEN (falla rápida)
+            Note over B: CircuitoAbierto sin tocar la red (< 1 ms)
+        end
+        B->>B: fallback → NoDisponible("prestamos") — no inventa datos
+    end
+
+    B->>B: crítica OK + opcional caída = respuesta DEGRADADA
+    B-->>E: 200 · X-Degradado: prestamos · mis_prestamos: null
+    E-->>L: 200 degradado (peor caso ≤ 1100 ms < 1500 ms del BFF < 3000 ms del edge)
+    B--)J: spans (edge → bff → catalogo, intento fallido marcado como error)
+
+    Note over B,P: Tras 15 s de reposo: la siguiente llamada pasa en HALF_OPEN.<br/>2 éxitos seguidos → CLOSED. Un fallo → OPEN otra vez.
+    Note over L,C: Si la que cae es CATÁLOGO (fuente crítica): el BFF responde 503 + Retry-After.

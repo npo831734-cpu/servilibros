@@ -1,0 +1,20 @@
+# Configuración local y secretos: nunca al repositorio
+.env
+*.pem
+*.key
+
+# Entornos y cachés
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+# Bases de datos locales
+datos/
+*.db
+
+# Claves del emisor de tokens: la privada NUNCA sale del equipo
+.claves/
+local.db
+test*.db

@@ -1,0 +1,18 @@
+# Versiones fijas: un despliegue reproducible empieza por dependencias reproducibles.
+# Alineadas con el código de referencia BiblioLab v2 (probado en noviembre de 2026).
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.13.5
+pydantic-settings==2.16.3
+httpx==0.28.1
+pyjwt[crypto]==2.15.0
+sqlalchemy[asyncio]==2.1.9
+asyncpg==0.32.0
+aiosqlite==0.22.1
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-httpx==0.66b2
+pytest==9.1.1
+pytest-asyncio==1.5.0
+pyyaml==6.0.2

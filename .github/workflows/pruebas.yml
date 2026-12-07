@@ -1,0 +1,41 @@
+# D3 — Integración continua: en cada push se ejecutan TODAS las pruebas dos veces,
+# primero con SQLite y luego contra un PostgreSQL 17 real (contenedor de servicio).
+# No usa ningún secreto: la base de CI es desechable y no es la de Neon.
+name: pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci   # contraseña de una base efímera de CI, no es un secreto real
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Crear una base por servicio core
+        run: |
+          PGPASSWORD=ci psql -h localhost -U ci -d postgres -c "CREATE DATABASE catalogo;"
+          PGPASSWORD=ci psql -h localhost -U ci -d postgres -c "CREATE DATABASE prestamos;"
+      - name: Pruebas con SQLite
+        run: python -m pytest -q
+      - name: Pruebas contra PostgreSQL real
+        env:
+          SL_CATALOGO_DATABASE_URL: postgresql://ci:ci@localhost:5432/catalogo
+          SL_PRESTAMOS_DATABASE_URL: postgresql://ci:ci@localhost:5432/prestamos
+        run: python -m pytest -q -rs

@@ -1,0 +1,116 @@
+# PLAN B (Anexo D): el MISMO sistema en local, con PostgreSQL real.
+# Producción usa Render + Neon (render.yaml). Este archivo sirve para:
+#   - probar contra PostgreSQL antes de publicar,
+#   - demostrar si la plataforma se cae el día de la sustentación.
+#
+#   cp .env.example .env            # y pegue SL_JWT_CLAVE_PUBLICA (tools/emitir_token.py claves)
+#   docker compose up -d --build
+#   python scripts/demo.py basico --bff http://localhost:8005
+#
+# Solo el BFF publica puerto: el cliente solo habla con el BFF.
+
+name: servilibros
+
+x-app: &app
+  build: .
+  restart: unless-stopped
+  healthcheck: &salud
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 20s
+
+x-comun: &comun
+  SL_ENTORNO: dev
+  SL_SAL_SEUDONIMO: ${SL_SAL_SEUDONIMO:-CAMBIEME_sal_de_ejemplo}
+  SL_JWT_EMISOR: https://auth.servilibros.local/realms/servilibros
+  SL_JWT_AUDIENCIA: servilibros-api
+  SL_JWT_ALGORITMO: RS256
+  SL_JWT_KID: servilibros-1
+  SL_JWT_CLAVE_PUBLICA: ${SL_JWT_CLAVE_PUBLICA:?ejecute tools/emitir_token.py claves y péguela en .env}
+  SL_JWT_TOLERANCIA_S: "30"
+  SL_BD_TIMEOUT_CONEXION_S: "30"
+  SL_BD_POOL_TAMANO: "3"
+  SL_BD_POOL_EXTRA: "2"
+  SL_BD_POOL_RECICLAR_S: "240"
+  SL_BREAKER_UMBRAL: "0.5"
+  SL_BREAKER_MINIMO: "3"
+  SL_BREAKER_VENTANA_S: "120"
+  SL_BREAKER_REPOSO_S: "30"
+  SL_BREAKER_PRUEBAS: "2"
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CAMBIEME_clave_local}
+    volumes:
+      - ./docker/crear_bases.sql:/docker-entrypoint-initdb.d/crear_bases.sql:ro
+      - datos-pg:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5433:5432"]   # solo para correr pytest contra PostgreSQL desde el equipo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  catalogo:
+    <<: *app
+    command: ["uvicorn", "catalogo_service.main:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    environment:
+      <<: *comun
+      SL_CATALOGO_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CAMBIEME_clave_local}@db/catalogo
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8001"]
+
+  prestamos:
+    <<: *app
+    command: ["uvicorn", "prestamos_service.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
+    environment:
+      <<: *comun
+      SL_PRESTAMOS_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-CAMBIEME_clave_local}@db/prestamos
+      SL_URL_CATALOGO: http://catalogo:8001
+      SL_CATALOGO_CONEXION_MS: "2000"
+      SL_CATALOGO_LECTURA_MS: "5000"
+      SL_CATALOGO_MAX_CONEXIONES: "10"
+      SL_PRESUPUESTO_MS: "8000"
+      SL_MAX_PRESTAMOS_ACTIVOS: "3"
+      SL_DIAS_MAXIMOS: "15"
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8002"]
+
+  bff:
+    <<: *app
+    command: ["uvicorn", "bff_lector.main:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log"]
+    environment:
+      <<: *comun
+      SL_URL_CATALOGO: http://catalogo:8001
+      SL_URL_PRESTAMOS: http://prestamos:8002
+      SL_CATALOGO_CONEXION_MS: "2000"
+      SL_CATALOGO_LECTURA_MS: "5000"
+      SL_CATALOGO_MAX_CONEXIONES: "20"
+      SL_PRESTAMOS_CONEXION_MS: "2000"
+      SL_PRESTAMOS_LECTURA_MS: "5000"
+      SL_PRESTAMOS_MAX_CONEXIONES: "20"
+      SL_PRESUPUESTO_PRESTAMOS_MS: "8000"
+      SL_PRESUPUESTO_TOTAL_MS: "15000"
+      SL_EDGE_TIMEOUT_MS: "30000"
+      SL_RETRY_INTENTOS: "2"
+      SL_RETRY_BASE_MS: "200"
+      SL_RETRY_TOPE_MS: "1000"
+      SL_V0_DEPRECADA_DESDE: "2026-11-30T00:00:00Z"
+      SL_V0_RETIRO: "2027-03-31T23:59:59Z"
+    ports: ["8005:8005"]
+    depends_on: [catalogo, prestamos]
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8005"]
+
+volumes:
+  datos-pg:

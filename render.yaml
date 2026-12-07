@@ -1,0 +1,179 @@
+# Blueprint de Render para ServiLibros: tres servicios web gratuitos.
+# Las bases de datos NO están aquí: viven en Neon (un proyecto por servicio core).
+#
+# Reglas:
+#  - Nada secreto en este archivo. Lo secreto lleva `sync: false`: Render lo pide al
+#    crear el Blueprint y se guarda solo en el panel (Environment) de cada servicio.
+#  - Cada servicio core recibe SOLO la cadena de SU base (B1).
+#  - Health check: /health/ready (refleja la base propia). Si falla en un despliegue,
+#    Render no activa la versión nueva y conserva la anterior.
+
+services:
+  # ------------------------------------------------------------------ CORE: catálogo
+  - type: web
+    name: servilibros-catalogo
+    runtime: python
+    plan: free
+    region: virginia            # misma región que Neon (AWS us-east-1): menos latencia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn catalogo_service.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/ready
+    envVars:
+      - key: SL_ENTORNO
+        value: prod
+      - key: SL_SAL_SEUDONIMO
+        generateValue: true     # Render genera un valor aleatorio
+      - key: SL_CATALOGO_DATABASE_URL   # cadena de Neon del proyecto servilibros-catalogo
+        sync: false
+      - key: SL_JWT_CLAVE_PUBLICA       # salida de: python tools/emitir_token.py claves
+        sync: false
+      - key: SL_JWT_EMISOR
+        value: https://auth.servilibros.local/realms/servilibros
+      - key: SL_JWT_AUDIENCIA
+        value: servilibros-api
+      - key: SL_JWT_ALGORITMO
+        value: RS256
+      - key: SL_JWT_KID
+        value: servilibros-1
+      - key: SL_JWT_TOLERANCIA_S
+        value: "30"
+      - key: SL_BD_TIMEOUT_CONEXION_S
+        value: "30"
+      - key: SL_BD_POOL_TAMANO
+        value: "3"
+      - key: SL_BD_POOL_EXTRA
+        value: "2"
+      - key: SL_BD_POOL_RECICLAR_S
+        value: "240"
+
+  # ------------------------------------------------------------------ CORE: préstamos
+  - type: web
+    name: servilibros-prestamos
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn prestamos_service.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/ready
+    envVars:
+      - key: SL_ENTORNO
+        value: prod
+      - key: SL_SAL_SEUDONIMO
+        generateValue: true
+      - key: SL_PRESTAMOS_DATABASE_URL  # cadena de Neon del proyecto servilibros-prestamos
+        sync: false
+      - key: SL_JWT_CLAVE_PUBLICA
+        sync: false
+      - key: SL_URL_CATALOGO            # https://servilibros-catalogo-XXXX.onrender.com
+        sync: false
+      - key: SL_JWT_EMISOR
+        value: https://auth.servilibros.local/realms/servilibros
+      - key: SL_JWT_AUDIENCIA
+        value: servilibros-api
+      - key: SL_JWT_ALGORITMO
+        value: RS256
+      - key: SL_JWT_KID
+        value: servilibros-1
+      - key: SL_JWT_TOLERANCIA_S
+        value: "30"
+      - key: SL_BD_TIMEOUT_CONEXION_S
+        value: "30"
+      - key: SL_BD_POOL_TAMANO
+        value: "3"
+      - key: SL_BD_POOL_EXTRA
+        value: "2"
+      - key: SL_BD_POOL_RECICLAR_S
+        value: "240"
+      # Catálogo puede estar dormido: hasta ~1 min en despertar.
+      - key: SL_CATALOGO_CONEXION_MS
+        value: "10000"
+      - key: SL_CATALOGO_LECTURA_MS
+        value: "60000"
+      - key: SL_CATALOGO_MAX_CONEXIONES
+        value: "10"
+      - key: SL_PRESUPUESTO_MS
+        value: "85000"
+      - key: SL_MAX_PRESTAMOS_ACTIVOS
+        value: "3"
+      - key: SL_DIAS_MAXIMOS
+        value: "15"
+      - key: SL_BREAKER_UMBRAL
+        value: "0.5"
+      - key: SL_BREAKER_MINIMO
+        value: "3"
+      - key: SL_BREAKER_VENTANA_S
+        value: "120"
+      - key: SL_BREAKER_REPOSO_S
+        value: "30"
+      - key: SL_BREAKER_PRUEBAS
+        value: "2"
+
+  # ------------------------------------------------------------------ COMPUESTO: BFF (punto de entrada)
+  - type: web
+    name: servilibros-bff
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn bff_lector.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/ready   # el BFF no tiene base: ready mira solo sus pools
+    envVars:
+      - key: SL_ENTORNO
+        value: prod
+      - key: SL_SAL_SEUDONIMO
+        generateValue: true
+      - key: SL_JWT_CLAVE_PUBLICA
+        sync: false
+      - key: SL_URL_CATALOGO            # https://servilibros-catalogo-XXXX.onrender.com
+        sync: false
+      - key: SL_URL_PRESTAMOS           # https://servilibros-prestamos-XXXX.onrender.com
+        sync: false
+      - key: SL_JWT_EMISOR
+        value: https://auth.servilibros.local/realms/servilibros
+      - key: SL_JWT_AUDIENCIA
+        value: servilibros-api
+      - key: SL_JWT_ALGORITMO
+        value: RS256
+      - key: SL_JWT_KID
+        value: servilibros-1
+      - key: SL_JWT_TOLERANCIA_S
+        value: "30"
+      # Timeouts del plan gratuito: un servicio dormido tarda ~1 min en despertar.
+      - key: SL_CATALOGO_CONEXION_MS
+        value: "10000"
+      - key: SL_CATALOGO_LECTURA_MS
+        value: "60000"
+      - key: SL_CATALOGO_MAX_CONEXIONES
+        value: "20"
+      - key: SL_PRESTAMOS_CONEXION_MS
+        value: "10000"
+      - key: SL_PRESTAMOS_LECTURA_MS
+        value: "60000"
+      - key: SL_PRESTAMOS_MAX_CONEXIONES
+        value: "20"
+      - key: SL_PRESUPUESTO_PRESTAMOS_MS
+        value: "85000"
+      - key: SL_PRESUPUESTO_TOTAL_MS
+        value: "150000"
+      - key: SL_EDGE_TIMEOUT_MS
+        value: "300000"
+      - key: SL_RETRY_INTENTOS
+        value: "2"
+      - key: SL_RETRY_BASE_MS
+        value: "500"
+      - key: SL_RETRY_TOPE_MS
+        value: "2000"
+      - key: SL_BREAKER_UMBRAL
+        value: "0.5"
+      - key: SL_BREAKER_MINIMO
+        value: "3"
+      - key: SL_BREAKER_VENTANA_S
+        value: "120"
+      - key: SL_BREAKER_REPOSO_S
+        value: "30"
+      - key: SL_BREAKER_PRUEBAS
+        value: "2"
+      - key: SL_V0_DEPRECADA_DESDE
+        value: "2026-11-30T00:00:00Z"
+      - key: SL_V0_RETIRO
+        value: "2027-03-31T23:59:59Z"
