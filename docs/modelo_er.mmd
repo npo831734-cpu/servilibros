@@ -1,0 +1,23 @@
+%% ServiLibros — Modelo entidad-relación (dos bases independientes)
+erDiagram
+    LIBROS {
+        varchar12 codigo PK "SL-001"
+        varchar200 titulo
+        varchar120 autor "indice"
+        int anio "CHECK 1450-2100"
+        varchar20 categoria "indice"
+        int ejemplares "CHECK >= 0"
+        timestamptz creado
+        timestamptz actualizado
+    }
+    PRESTAMOS {
+        int id PK "autoincremental"
+        varchar80 dueno "sub del token"
+        varchar12 codigo_libro "referencia LOGICA (sin FK)"
+        int dias "CHECK 1-60"
+        varchar10 estado "CHECK ACTIVO o DEVUELTO"
+        timestamptz creado
+        timestamptz vence "CHECK vence > creado"
+        timestamptz devuelto "nullable"
+    }
+    LIBROS ||..o{ PRESTAMOS : "se valida por la API de catalogo"

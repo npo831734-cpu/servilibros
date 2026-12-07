@@ -1,0 +1,32 @@
+%% ServiLibros — C4 nivel 2 (contenedores), versión desplegada en Render + Neon
+flowchart TB
+    lector["👤 Lector<br/><i>app móvil</i>"]
+    biblio["👤 Bibliotecario<br/><i>panel web</i>"]
+    emisor["🔑 Emisor de tokens<br/><i>tools/emitir_token.py</i><br/>clave privada RS256 (solo en el equipo del grupo)"]
+
+    subgraph render["Render — plan Free · región Virginia · HTTPS terminado por la plataforma"]
+        bff["<b>servilibros-bff</b> · COMPUESTO<br/><i>Python 3.13 · FastAPI</i><br/>Punto de entrada único · /v1 (y /v0 deprecada)<br/>gather · breaker(retry) · degradación"]
+        cat["<b>servilibros-catalogo</b> · CORE<br/><i>FastAPI · SQLAlchemy async</i><br/>Libros y ejemplares · CRUD"]
+        pre["<b>servilibros-prestamos</b> · CORE<br/><i>FastAPI · SQLAlchemy async</i><br/>Préstamos · reglas · anti-BOLA"]
+    end
+
+    subgraph neon["Neon — PostgreSQL 17 gestionado · AWS us-east-1"]
+        dbc[("proyecto servilibros-catalogo<br/>tabla libros")]
+        dbp[("proyecto servilibros-prestamos<br/>tabla prestamos")]
+    end
+
+    lector -- "HTTPS + JWT<br/>/v1/lector/*" --> bff
+    biblio -- "HTTPS + JWT (catalogo:admin)<br/>/v1/biblioteca/*" --> bff
+    emisor -. "firma tokens" .-> lector
+    bff -- "GET (crítica en inicio) · POST/PATCH/DELETE<br/>10 s / 60 s" --> cat
+    bff -- "GET (opcional en inicio) · POST<br/>10 s / 60 s · POST 85 s" --> pre
+    pre -- "GET libro (sin retry)<br/>10 s / 60 s" --> cat
+    cat -- "asyncpg + TLS" --> dbc
+    pre -- "asyncpg + TLS" --> dbp
+
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+    classDef comp fill:#dcfce7,stroke:#15803d,color:#052e16
+    classDef bd fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class cat,pre core
+    class bff comp
+    class dbc,dbp,emisor bd

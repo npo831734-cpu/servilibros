@@ -1,0 +1,23 @@
+%% ServiLibros — Diagrama de despliegue (URLs reales; variables sin valores)
+flowchart LR
+    cliente["💻 Cliente<br/>navegador · curl · app"]
+    gh["GitHub<br/>npo831734-cpu/servilibros<br/>Actions: pytest SQLite + PostgreSQL 17"]
+
+    subgraph R["Render · Free · Virginia"]
+        B["<b>servilibros-bff</b><br/>https://servilibros-bff.onrender.com<br/>health: /health/ready<br/><small>SL_URL_CATALOGO · SL_URL_PRESTAMOS · SL_JWT_CLAVE_PUBLICA<br/>timeouts · retry · breaker · SL_SAL_SEUDONIMO</small>"]
+        C["<b>servilibros-catalogo</b><br/>https://servilibros-catalogo.onrender.com<br/>health: /health/ready<br/><small>SL_CATALOGO_DATABASE_URL 🔒 · SL_JWT_CLAVE_PUBLICA · SL_BD_*</small>"]
+        P["<b>servilibros-prestamos</b><br/>https://servilibros-prestamos.onrender.com<br/>health: /health/ready<br/><small>SL_PRESTAMOS_DATABASE_URL 🔒 · SL_URL_CATALOGO · SL_JWT_CLAVE_PUBLICA · SL_BD_* · breaker</small>"]
+    end
+
+    subgraph N["Neon · Free · AWS us-east-1"]
+        NC[("servilibros-catalogo<br/>base neondb · sin pooling")]
+        NP[("servilibros-prestamos<br/>base neondb · sin pooling")]
+    end
+
+    cliente -- "HTTPS 443" --> B
+    B -- "HTTPS" --> C
+    B -- "HTTPS" --> P
+    P -- "HTTPS" --> C
+    C -- "TLS 5432" --> NC
+    P -- "TLS 5432" --> NP
+    gh -- "render.yaml (Blueprint)<br/>auto-deploy en push" --> R

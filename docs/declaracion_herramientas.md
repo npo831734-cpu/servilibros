@@ -1,24 +1,17 @@
-# Declaración de uso de herramientas — ServiLibros
+# Declaración de uso de herramientas — ServiLibros (parcial final)
 
 **Grupo:** G__ · **Integrantes:** ______________________ · ______________________
 
 | Herramienta | Para qué se usó | Parte del trabajo |
 |---|---|---|
-| Código de referencia BiblioLab (docente) | Modelo de la estructura de `nucleo/` (config, salud, resiliencia, telemetría, seguridad) y de las pruebas. | Se adaptó al dominio de préstamo de libros y se amplió (ver abajo). |
-| Claude (IA generativa, Anthropic) | Generación de un primer borrador del código, las pruebas, los diagramas Mermaid y este documento técnico, a partir del enunciado, la rúbrica y el código de referencia. | Borrador inicial. **Completar:** qué partes revisaron, modificaron o reescribieron ustedes. |
-| Docker, Traefik, Jaeger, pytest, Mermaid CLI | Ejecución, pruebas y exportación de diagramas. | — |
-| [Otras] | | |
+| Código de referencia BiblioLab v2 (docente) y su presentación | Modelo para la capa de persistencia (`normalizar_url`, pool tolerante a Neon), el emisor de tokens y el despliegue en Render y Neon | Se adaptó al dominio de préstamo de libros y se amplió |
+| Claude (IA generativa, Anthropic) | Borrador del código (migración a PostgreSQL, CRUD, `render.yaml`, CI, pruebas), los diagramas Mermaid y este documento, a partir del enunciado, la rúbrica y el código de referencia. Guía paso a paso del despliegue y del diagnóstico de errores en producción | Borrador y asistencia. **Completar:** qué revisó, modificó o decidió el grupo |
+| GitHub, GitHub Desktop y GitHub Actions | Repositorio, historial y pruebas automáticas en cada push | — |
+| Render y Neon | Publicación de los servicios y bases PostgreSQL gestionadas | Configuración hecha por el grupo en los paneles |
+| Mermaid CLI, pandoc | Exportar diagramas y el PDF | — |
 
-**Diferencias frente al código de referencia** (decisiones que el grupo debe poder defender):
-configuración sin valores por defecto para URLs, claves y umbrales; invariante de presupuesto de
-tiempo validada al arrancar; base SQLite real por servicio para que la readiness falle de verdad;
-emisor de tokens con JWKS (la referencia no tenía clave en Docker); el edge enruta a catálogo para
-demostrar el balanceo; criticidad inversa en dos vistas del BFF; logs y trazas conectados en todos
-los servicios; métricas RED con plantilla de ruta; seudonimización del usuario en logs.
+**Decisiones y trabajo propio del grupo** (completar con honestidad): elección del dominio; creación y configuración de las cuentas, bases y servicios; ejecución de las pruebas, la demostración y el experimento de caos; diagnóstico de los errores de despliegue (variable faltante y URLs mal asignadas) y rotación de credenciales; revisión del código línea a línea; preparación de la sustentación.
 
-**Parte propia del grupo:** [describir con honestidad: elección del dominio, revisión línea a línea,
-ejecución y evidencias, experimento de caos, cambios hechos, explicación preparada por cada integrante].
+Declaramos que cada integrante puede explicar y modificar en vivo cualquier parte entregada.
 
-Declaramos que cada integrante puede explicar y modificar en vivo cualquier línea entregada.
-
-Firma integrante 1: ____________________ Firma integrante 2: ____________________ Fecha: ___/___/2026
+Firma integrante 1: ____________________  Firma integrante 2: ____________________  Fecha: 07/12/2026

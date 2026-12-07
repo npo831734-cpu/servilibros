@@ -1,0 +1,20 @@
+ServiLibros · demo 'caos' · 2026-12-07 17:34:32 (hora local) · https://servilibros-bff.onrender.com
+
+=== EXPERIMENTO DE CAOS: se suspende el servicio préstamos en Render ======
+  Hipótesis: con préstamos suspendido, /v1/lector/inicio sigue en 200 con
+  X-Degradado=prestamos; el breaker pasa a OPEN y la respuesta degradada se acelera.
+  GET /v1/lector/inicio -> 200
+  [17:36:16] préstamos suspendido
+  #1: 200 X-Degradado=prestamos     631 ms  breaker_prestamos=CLOSED
+  #2: 200 X-Degradado=prestamos     501 ms  breaker_prestamos=OPEN
+  #3: 200 X-Degradado=prestamos     149 ms  breaker_prestamos=OPEN
+  #4: 200 X-Degradado=prestamos     144 ms  breaker_prestamos=OPEN
+  #5: 200 X-Degradado=prestamos     143 ms  breaker_prestamos=OPEN
+  #6: 200 X-Degradado=prestamos     135 ms  breaker_prestamos=OPEN
+  #7: 200 X-Degradado=prestamos     148 ms  breaker_prestamos=OPEN
+  #8: 200 X-Degradado=prestamos     145 ms  breaker_prestamos=OPEN
+  GET /v1/lector/prestamos -> 503  (vista donde préstamos es CRÍTICO: 503)
+  [17:37:15] préstamos reanudado; se espera el reposo del breaker
+  recuperación #1: 200 X-Degradado=None breaker_prestamos=HALF_OPEN
+  recuperación #2: 200 X-Degradado=None breaker_prestamos=CLOSED
+  recuperación #3: 200 X-Degradado=None breaker_prestamos=CLOSED
